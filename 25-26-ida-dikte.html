@@ -188,7 +188,7 @@ textarea{
 </style>
 <script src="student-roster.js" defer></script>
 <link rel="stylesheet" href="a12-theme.css?v=20261103-purple">
-<style>body > #introScreen{box-sizing:border-box;width:min(608px,calc(100% - 28px));margin:14px auto 32px;padding:clamp(18px,4vw,30px);background:white;border:1px solid #ddd4ff;border-top:5px solid #8057e9;border-radius:16px;box-shadow:0 10px 30px #4b31851a} :is(#intro,#introScreen,#cover) select{max-width:100%;min-width:0} .a12-parts{margin:12px 0;padding:12px;border:1px solid #e8a537;border-left:4px solid #e8a537;border-radius:10px;background:#fff3cd;color:#633500;overflow-wrap:anywhere}.a12-parts a{color:#803500;font-weight:700;text-decoration:underline}</style></head>
+<style>body > #introScreen{box-sizing:border-box;width:min(608px,calc(100% - 28px));margin:14px auto 32px;padding:clamp(18px,4vw,30px);background:white;border:1px solid #ddd4ff;border-top:5px solid #8057e9;border-radius:16px;box-shadow:0 10px 30px #4b31851a} :is(#intro,#introScreen,#cover) select{max-width:100%;min-width:0} .a12-parts{margin:12px 0;padding:12px;border:1px solid #e8a537;border-left:4px solid #e8a537;border-radius:10px;background:#fff3cd;color:#633500;overflow-wrap:anywhere}.a12-parts a{color:#803500;font-weight:700;text-decoration:underline}</style><style>.portal-return{display:block;text-align:center;text-decoration:none}.diff-legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.diff-legend span{padding:4px 8px;border-radius:6px;font-size:.76rem;font-weight:800}.diff-words{display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px;margin:12px 0}.diff-chip{display:inline-flex;flex-direction:column;align-items:center;border-radius:7px;padding:5px 8px;font-size:.9rem;font-weight:700;border:1px solid transparent}.diff-chip small{font-weight:700;font-size:.7rem;display:block;margin-top:2px}.diff-good{background:#e2f5eb;color:#17633f;border-color:#b3e2c9}.diff-bad{background:#ffebef;color:#962540;border-color:#efb9c7}.diff-missing{background:#fff3cf;color:#79540d;border-color:#e7d08a}.diff-note{font-size:.8rem;line-height:1.5;color:#666}.comparison-box{border-left-color:#6c4eb8}[hidden]{display:none!important}</style></head>
 <body data-a12-theme>
 
 <div class="wrap">
@@ -324,7 +324,7 @@ textarea{
         </div>
 
         <button id="submitBtn" class="btn btn-submit" onclick="confirmSubmit()">
-          📩 Dikteyi Teslim Et ve Puanımı Gör
+          📨 Diktemi Gönder ve Sonucumu Gör
         </button>
       </div>
     </div>
@@ -346,9 +346,16 @@ textarea{
 
       <div class="score-info" id="scoreInfo"></div>
 
-      <div class="status-grid">
-        <div id="sheetStatus" class="status pending">⏳ Google Sheets'e kaydediliyor...</div>
-        <div id="emailStatus" class="status pending">⏳ Yazınız e-posta ile gönderiliyor...</div>
+      <div class="status-grid" style="grid-template-columns:1fr">
+        <div id="sheetStatus" class="status pending" role="status" aria-live="polite">⏳ Puanınız ödev takip sistemine gönderiliyor...</div>
+        <button type="button" id="retrySheet" class="btn btn-soft" onclick="sendSheet()" hidden>↻ Puanı tekrar gönder</button>
+        <a class="btn btn-soft portal-return" href="https://www.ispanyolcacim.com/ogrenci-portali.html" target="_blank" rel="noopener noreferrer">Öğrenci Portalı · Ödev Takibi ↗</a>
+      </div>
+      <div class="answer-box comparison-box">
+        <h3>🔎 Kelime kelime karşılaştırma</h3>
+        <div class="diff-legend"><span class="diff-good">Doğru</span><span class="diff-bad">Yanlış / fazla</span><span class="diff-missing">Eksik</span></div>
+        <p class="diff-note">Yanlış kelimenizin altında doğru karşılığı gösterilir. Eksik kelimeler sarı, fazladan yazılanlar kırmızı ile işaretlenir. Noktalama ve büyük/küçük harf puanı etkilemez.</p>
+        <div class="diff-words" id="wordComparison" aria-label="Dikte kelime karşılaştırması"></div>
       </div>
 
       <div class="answer-box">
@@ -385,7 +392,7 @@ textarea{
 </div>
 
 <script src="https://w.soundcloud.com/player/api.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
 
 <script>
 /* =========================
@@ -399,10 +406,6 @@ var SCRIPT_URL='https://script.google.com/macros/s/AKfycbwbAQtk4nhM73aqYCKwg0z5s
 var ODEV_ADI='25-26 Dictado';
 var GROUP='A1.2';
 
-/* Mevcut EmailJS ayarlarınız */
-emailjs.init('xNYEbUQNiWJPvbyoJ');
-var EMAILJS_SERVICE='service_4ee1wh7';
-var EMAILJS_TEMPLATE='template_xjyyxhf';
 
 /* ÖĞRENCİNİN TESLİMDEN SONRA GÖRECEĞİ DOĞRU METİN */
 var CORRECT_TEXT='La profesora es alta y simpática. Su hermano es divertido y muy inteligente. Hoy la profesora está en la cocina preparando el desayuno. Su hermano está en el salón jugando con su tortuga. La casa es grande y bonita. La comida está en la mesa. La profesora y su hermano están contentos porque es domingo. Hoy no hay que ir al colegio.';
@@ -492,7 +495,7 @@ function showWriting(){
 }
 
 function tokenize(text){
-  return (String(text || '').toLowerCase().match(/[a-záéíóúüñ]+/g) || []);
+  return (String(text || '').normalize('NFC').toLowerCase().match(/[a-záéíóúüñ]+/g) || []);
 }
 
 function updateCount(){
@@ -507,53 +510,46 @@ function updateCount(){
   - aksanlar korunur: esta ≠ está / salon ≠ salón
   - eksik, fazla veya yanlış kelimeler hata sayılır
 */
-function wordDistance(expected,actual){
-  var m=expected.length;
-  var n=actual.length;
-
-  var prev=new Array(n+1);
-  var cur=new Array(n+1);
-
-  for(var j=0;j<=n;j++) prev[j]=j;
-
-  for(var i=1;i<=m;i++){
-    cur[0]=i;
-
-    for(var j=1;j<=n;j++){
-      var cost=expected[i-1]===actual[j-1] ? 0 : 1;
-
-      cur[j]=Math.min(
-        prev[j]+1,
-        cur[j-1]+1,
-        prev[j-1]+cost
-      );
-    }
-
-    var temp=prev;
-    prev=cur;
-    cur=temp;
+function alignWords(expected,actual){
+  const m=expected.length,n=actual.length,dp=Array.from({length:m+1},()=>new Uint32Array(n+1));
+  for(let i=0;i<=m;i++)dp[i][0]=i;
+  for(let j=0;j<=n;j++)dp[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(expected[i-1]===actual[j-1]?0:1));
+  let i=m,j=n,rows=[];
+  while(i||j){
+    if(i&&j&&expected[i-1]===actual[j-1]&&dp[i][j]===dp[i-1][j-1]){rows.push({kind:'good',expected:expected[--i],actual:actual[--j]});}
+    else if(i&&j&&dp[i][j]===dp[i-1][j-1]+1){rows.push({kind:'bad',expected:expected[--i],actual:actual[--j]});}
+    else if(i&&dp[i][j]===dp[i-1][j]+1){rows.push({kind:'missing',expected:expected[--i],actual:''});}
+    else{rows.push({kind:'extra',expected:'',actual:actual[--j]});}
   }
-
-  return prev[n];
+  return {distance:dp[m][n],rows:rows.reverse()};
 }
-
 function calculateScore(userText){
-  var expected=tokenize(CORRECT_TEXT);
-  var actual=tokenize(userText);
-
-  var distance=wordDistance(expected,actual);
+  var expected=tokenize(CORRECT_TEXT),actual=tokenize(userText);
+  var alignment=alignWords(expected,actual),distance=alignment.distance;
   var base=Math.max(expected.length,actual.length,1);
-  var accuracy=Math.max(0,1-(distance/base));
-  var score=Math.round(accuracy*100);
-
-  return {
-    score:score,
-    errors:distance,
-    expectedWords:expected.length,
-    actualWords:actual.length
-  };
+  var score=Math.round(Math.max(0,1-distance/base)*100);
+  var counts={good:0,bad:0,missing:0,extra:0};
+  alignment.rows.forEach(function(row){counts[row.kind]++});
+  return {score:score,errors:distance,expectedWords:expected.length,actualWords:actual.length,counts:counts,rows:alignment.rows};
 }
-
+function renderComparison(result){
+  var box=document.getElementById('wordComparison');
+  box.replaceChildren();
+  result.rows.forEach(function(row){
+    var chip=document.createElement('span');
+    chip.className='diff-chip diff-'+(row.kind==='extra'?'bad':row.kind);
+    var w=document.createElement('span');
+    w.textContent=row.kind==='missing'?row.expected:row.actual;
+    chip.appendChild(w);
+    if(row.kind!=='good'){
+      var label=document.createElement('small');
+      label.textContent=row.kind==='bad'?'→ '+row.expected:row.kind==='missing'?'eksik':'fazla';
+      chip.appendChild(label);
+    }
+    box.appendChild(chip);
+  });
+}
 function confirmSubmit(){
   var text=document.getElementById('dictationText').value.trim();
 
@@ -570,10 +566,7 @@ function confirmSubmit(){
     }
   }
 
-  document.getElementById('confirmText').innerHTML=
-    '<strong>'+student+'</strong>, yazınız teslim edildikten sonra otomatik puanınız hesaplanacak '+
-    've doğru metin ekranda gösterilecektir.<br><br>'+
-    'Özellikle <strong>ser / estar, gerundio ve aksanları</strong> son kez kontrol ettiniz mi?';
+  document.getElementById('confirmText').textContent=student+', dikteniz gönderildiğinde puanınız hesaplanacak ve doğru, yanlış, eksik kelimeleriniz ekranda gösterilecektir. Ser / estar, gerundio ve aksanları son kez kontrol ettiniz mi?';
 
   document.getElementById('confirmOverlay').style.display='flex';
 }
@@ -582,108 +575,55 @@ function closeConfirm(){
   document.getElementById('confirmOverlay').style.display='none';
 }
 
+var pendingPayload=null;
+var sheetSending=false;
+async function sendSheet(){
+  if(sheetSending||!pendingPayload)return;
+  sheetSending=true;
+  var status=document.getElementById('sheetStatus'),retry=document.getElementById('retrySheet');
+  retry.hidden=true;
+  status.className='status pending';
+  status.textContent='⏳ Puanınız ödev takip sistemine gönderiliyor...';
+  try{
+    var response=await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:pendingPayload});
+    // The existing Apps Script uses an opaque cross-origin response, so delivery cannot be confirmed here.
+    if(response.type==='opaque'){
+      status.className='status ok';
+      status.textContent='✓ Puan gönderim isteği iletildi. Kaydınızı Öğrenci Portalı → Ödev Takibi bölümünden kontrol edin.';
+    }else if(response.ok){
+      status.className='status ok';
+      status.textContent='✓ Puan gönderim isteği tamamlandı. Ödev Takibi bölümünden kaydınızı kontrol edin.';
+    }else{throw new Error('HTTP '+response.status)}
+    pendingPayload=null;
+  }catch(error){
+    console.error('Sheets submission error:',error);
+    status.className='status err';
+    status.textContent='⚠️ Puan gönderimi doğrulanamadı. Önce Öğrenci Portalı’ndan kontrol edin; kaydınız yoksa tekrar gönderin.';
+    retry.hidden=false;
+  }finally{sheetSending=false}
+}
 async function submitHomework(){
-  if(isSubmitting) return;
-
+  if(isSubmitting)return;
+  var text=document.getElementById('dictationText').value.trim();
+  if(!student||!text)return;
   isSubmitting=true;
+  document.getElementById('submitBtn').disabled=true;
   closeConfirm();
   pauseAudio();
-
-  var text=document.getElementById('dictationText').value.trim();
   var result=calculateScore(text);
-
-  var now=new Date();
-  var dateOnly=now.toLocaleDateString('tr-TR');
-  var fullDate=dateOnly+' '+now.toLocaleTimeString('tr-TR');
-
-  document.getElementById('resultStudent').textContent=
-    '👤 '+student+' · A1.2 · H7 25-26. Ders · Dictado';
-
+  var dateOnly=new Date().toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});
+  document.getElementById('resultStudent').textContent='👤 '+student+' · A1.2 · H7 25-26. Ders · Dictado';
   document.getElementById('scoreNum').textContent=result.score;
-
   document.getElementById('scoreInfo').innerHTML=
-    'Beklenen metin: <strong>'+result.expectedWords+' kelime</strong> · '+
-    'Yazdığınız: <strong>'+result.actualWords+' kelime</strong><br>'+
-    'Kelime bazlı fark/hata sayısı: <strong>'+result.errors+'</strong>';
-
+    'Beklenen metin: <strong>'+result.expectedWords+' kelime</strong> · Yazdığınız: <strong>'+result.actualWords+' kelime</strong><br>'+
+    '<strong>✓ '+result.counts.good+' doğru</strong> · <strong>✗ '+result.counts.bad+' yanlış</strong> · <strong>'+result.counts.missing+' eksik</strong> · <strong>'+result.counts.extra+' fazla</strong><br>'+
+    'Toplam kelime hatası: <strong>'+result.errors+'</strong>';
   document.getElementById('correctAnswer').textContent=CORRECT_TEXT;
   document.getElementById('studentCopy').textContent=text;
-
+  renderComparison(result);
+  pendingPayload=JSON.stringify({ogrenci:student,odev:ODEV_ADI,grup:GROUP,puan:result.score,dogru:result.counts.good,yanlis:result.errors,tarih:dateOnly});
   showScreen('resultScreen');
-
-  /* =========================
-     1) GOOGLE SHEETS
-     A1.2 sayfası + "25-26 Dictado" sütunu
-     ========================= */
-  var sheetStatus=document.getElementById('sheetStatus');
-
-  var payload=JSON.stringify({
-    ogrenci:student,
-    odev:ODEV_ADI,
-    grup:GROUP,
-    puan:result.score,
-    dogru:Math.max(0,result.expectedWords-result.errors),
-    yanlis:result.errors,
-    tarih:dateOnly
-  });
-
-  var sheetPromise=fetch(SCRIPT_URL,{
-    method:'POST',
-    mode:'no-cors',
-    headers:{'Content-Type':'text/plain'},
-    body:payload
-  })
-  .then(function(){
-    sheetStatus.className='status ok';
-    sheetStatus.textContent='✅ Google Sheets: '+ODEV_ADI+' → '+result.score+'/100';
-    return true;
-  })
-  .catch(function(error){
-    console.error('Sheets error:',error);
-    sheetStatus.className='status err';
-    sheetStatus.textContent='⚠️ Google Sheets kaydı başarısız.';
-    return false;
-  });
-
-  /* =========================
-     2) EMAILJS
-     Öğrenci metni + otomatik puan
-     ========================= */
-  var emailStatus=document.getElementById('emailStatus');
-
-  var emailPromise=emailjs.send(
-    EMAILJS_SERVICE,
-    EMAILJS_TEMPLATE,
-    {
-      student_name:student,
-      lesson:'A1.2 – H7 25-26. Ders – Dictado | Puan: '+result.score+'/100',
-      submit_date:fullDate,
-      writing_text:
-        'PUAN: '+result.score+'/100\n\n'+
-        'ÖĞRENCİNİN DİKTE METNİ:\n'+text+'\n\n'+
-        '---\n'+
-        'DOĞRU METİN:\n'+CORRECT_TEXT+'\n\n'+
-        '---\n'+
-        'Beklenen kelime: '+result.expectedWords+
-        ' | Yazılan kelime: '+result.actualWords+
-        ' | Fark/Hata: '+result.errors
-    }
-  )
-  .then(function(){
-    emailStatus.className='status ok';
-    emailStatus.textContent='✅ Dikte metni ve otomatik puan e-posta ile gönderildi.';
-    return true;
-  })
-  .catch(function(error){
-    console.error('EmailJS error:',error);
-    emailStatus.className='status err';
-    emailStatus.textContent='⚠️ E-posta gönderilemedi. Sayfayı kapatmadan tekrar deneyin.';
-    return false;
-  });
-
-  await Promise.all([sheetPromise,emailPromise]);
-
-  isSubmitting=false;
+  await sendSheet();
 }
 </script>
 
