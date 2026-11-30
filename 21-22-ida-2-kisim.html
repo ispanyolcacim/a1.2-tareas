@@ -128,7 +128,7 @@ select:focus{border-color:#6c4eb8}
   </div>
   <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
   <div class="q-meta">
-    <span id="qMeta">Soru 1 / 100</span>
+    <span id="qMeta">Soru 1 / 50</span>
     <span><span class="cnt cnt-ok" id="cntOk">0 Do&#287;ru</span>&nbsp;<span class="cnt cnt-err" id="cntErr">0 Yanl&#305;&#351;</span></span>
   </div>
     </div>
@@ -459,7 +459,7 @@ function showResult(){
   document.getElementById('resScore').textContent=total*2;
   document.getElementById('resOk').textContent=state.okCount+' Do\u011fru';
   document.getElementById('resErr').textContent=state.errCount+' Yanl\u0131\u015f';
-  document.getElementById('resNote').textContent='50 sorudan '+state.okCount+' tanesi do\u011fru (her soru 1 puan)';
+  document.getElementById('resNote').textContent='50 sorudan '+state.okCount+' tanesi do\u011fru (her soru 2 puan)';
   var html2='';
   for(var i=0;i<Q.length;i++){
     if(state.answered[i]===undefined||state.scores[i]===1)continue;
